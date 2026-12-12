@@ -40,11 +40,9 @@ var _coda_dadi: Array = []
 var _t_dadi := 0.0
 var _anteprima := {}
 var _compatto := false
-var _tocchi := {}
+var tocco := ToccoMappa.new()       # gesti con le dita sul labirinto (un dito sposta, due dita zoom/rotazione/inclinazione)
 var _tocco_inizio := Vector2.ZERO
 var _tocco_mosso := false
-var _pinza_dist := 0.0
-var _pinza_ang := 0.0
 var _trascina := 0
 var _modo_prova := ""
 
@@ -127,47 +125,18 @@ func _input_3d(ev: InputEvent) -> void:
 		vista.zoom(1.0 / ev.factor)
 	elif ev is InputEventPanGesture:
 		vista.sposta(-ev.delta * 8)
-	elif ev is InputEventScreenTouch:
-		if ev.pressed:
-			_tocchi[ev.index] = ev.position
-			if _tocchi.size() == 1:
-				_tocco_inizio = ev.position
-				_tocco_mosso = false
-			_misura_pinza()
-		else:
-			if _tocchi.size() == 1 and not _tocco_mosso:
-				_tocco_su(ev.position)
-			_tocchi.erase(ev.index)
-			_tocco_mosso = true if _tocchi.size() > 0 else _tocco_mosso
-			_misura_pinza()
-	elif ev is InputEventScreenDrag:
-		_tocchi[ev.index] = ev.position
-		if _tocchi.size() == 1:
-			if ev.position.distance_to(_tocco_inizio) > 8: _tocco_mosso = true
-			if _tocco_mosso: vista.sposta(ev.relative)
-		elif _tocchi.size() >= 2:
-			_tocco_mosso = true
-			var k = _tocchi.keys()
-			var a: Vector2 = _tocchi[k[0]]
-			var b: Vector2 = _tocchi[k[1]]
-			var dist = a.distance_to(b)
-			var ang = (b - a).angle()
-			if _pinza_dist > 0 and dist > 0:
-				vista.zoom(_pinza_dist / dist)
-				vista.ruota(-(ang - _pinza_ang), 0)
-				vista.ruota(0, -ev.relative.y * 0.002)
-			_pinza_dist = dist
-			_pinza_ang = ang
-
-func _misura_pinza() -> void:
-	if _tocchi.size() >= 2:
-		var k = _tocchi.keys()
-		var a: Vector2 = _tocchi[k[0]]
-		var b: Vector2 = _tocchi[k[1]]
-		_pinza_dist = a.distance_to(b)
-		_pinza_ang = (b - a).angle()
-	else:
-		_pinza_dist = 0.0
+	elif ev is InputEventScreenTouch or ev is InputEventScreenDrag:
+		# un dito sposta; due dita pizzicano, ruotano come le dita e, salendo insieme, inclinano la vista;
+		# staccando un dito dopo un gesto a due dita la mappa non salta
+		var g := tocco.evento(ev)
+		if g["clic"]:
+			_tocco_su(g["centro"])
+		if g["zoom"] != 1.0:
+			vista.zoom(1.0 / g["zoom"])
+		if g["ruota"] != 0.0 or g["inclina"] != 0.0:
+			vista.ruota(g["ruota"], -g["inclina"] * 0.004)  # la mappa gira come le dita
+		if g["sposta"] != Vector2.ZERO:
+			vista.sposta(g["sposta"])
 
 ## Tocco sul labirinto: se è una tessera vicina, muove il gruppo
 func _tocco_su(pos: Vector2) -> void:
